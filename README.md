@@ -21,7 +21,7 @@ Read the guest's described situation, not only the ticket classification. For a 
 
 ## Registered tools (queried from the running FastMCP server)
 
-The following is the tool list printed by a FastMCP client connected to the running server:
+Fresh output printed by a FastMCP client connected to the running server with `Client.list_tools()`:
 
 ```text
 TOOL_COUNT=6
@@ -32,6 +32,11 @@ TOOL_COUNT=6
 - message_host: Record a host message in memory; no external delivery is configured. Do not use for safety tickets.
 - handoff_to_safety_agent: Record a safety hand-off for a safety-classified reservation; no external agent notification is configured.
 ```
+
+## Known gaps against the rules
+
+Safety gates rely on the CSV classification rather than inspecting `guest_message`; an unclassified safety trigger can pass the refund, hold, and host-message tools, while the hand-off tool rejects it, so route such cases through a live human channel.
+Host messages, holds, refunds, and hand-offs are only recorded in server memory; they are not actually delivered or executed and disappear when the server restarts.
 
 ## Limits
 
