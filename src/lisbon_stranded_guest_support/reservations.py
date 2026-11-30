@@ -22,6 +22,7 @@ TICKET_COLUMNS = (
     "bedrooms",
     "party_size",
     "nightly_price",
+    "total_paid",
 )
 VALID_OUTCOMES = {"safety", "rebooking", "refund"}
 
@@ -37,6 +38,7 @@ class ReservationTicket:
     bedrooms: int
     party_size: int
     nightly_price: Decimal
+    total_paid: Decimal
 
     @property
     def requires_human(self) -> bool:
@@ -83,13 +85,21 @@ def load_reservation_tickets(
                 bedrooms = int(values["bedrooms"])
                 party_size = int(values["party_size"])
                 nightly_price = Decimal(values["nightly_price"])
+                total_paid = Decimal(values["total_paid"])
             except (ValueError, InvalidOperation) as exc:
                 raise ValueError(
                     f"CSV line {line_number}: invalid reservation dates, size, or price"
                 ) from exc
             if check_out_date <= check_in_date:
                 raise ValueError(f"CSV line {line_number}: check_out_date must be after check_in_date")
-            if bedrooms < 0 or party_size < 1 or not nightly_price.is_finite() or nightly_price <= 0:
+            if (
+                bedrooms < 0
+                or party_size < 1
+                or not nightly_price.is_finite()
+                or nightly_price <= 0
+                or not total_paid.is_finite()
+                or total_paid <= 0
+            ):
                 raise ValueError(f"CSV line {line_number}: invalid reservation size or price")
 
             ticket = ReservationTicket(
@@ -102,6 +112,7 @@ def load_reservation_tickets(
                 bedrooms=bedrooms,
                 party_size=party_size,
                 nightly_price=nightly_price,
+                total_paid=total_paid,
             )
             if ticket.reservation_id in tickets:
                 raise ValueError(

@@ -208,6 +208,27 @@ def test_hold_booking_updates_inventory_and_prevents_duplicate_holds(
                         "listing_id": "LST-100001",
                     },
                 )
+            refund_result = await client.call_tool(
+                "issue_refund",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "amount": 100.0,
+                },
+            )
+            assert json.loads(refund_result.content[0].text)["refunded_amount"] == "100.0"
+
+            listing_result = await client.call_tool(
+                "get_listing", {"listing_id": "LST-100001"}
+            )
+            assert json.loads(listing_result.content[0].text)["status"] == "available"
+            with pytest.raises(ToolError, match="already been refunded"):
+                await client.call_tool(
+                    "hold_booking",
+                    {
+                        "reservation_id": "RES-2026-10001",
+                        "listing_id": "LST-100001",
+                    },
+                )
 
     asyncio.run(hold_and_check())
 
@@ -229,3 +250,85 @@ def test_hold_booking_rejects_safety_ticket_before_handoff(tmp_path: Path) -> No
 
     with pytest.raises(ToolError, match="Safety tickets must be handed off"):
         asyncio.run(hold())
+
+
+def test_issue_refund_caps_amount_and_prevents_duplicate_refunds(
+    tmp_path: Path,
+) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def refund_and_check() -> None:
+        async with Client(server) as client:
+            result = await client.call_tool(
+                "issue_refund",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "amount": 999.0,
+                },
+            )
+            assert json.loads(result.content[0].text) == {
+                "reservation_id": "RES-2026-10001",
+                "ticket_id": "LIS-TKT-0001",
+                "requested_amount": "999.0",
+                "refunded_amount": "276.00",
+                "status": "recorded_in_memory",
+            }
+
+            with pytest.raises(ToolError, match="already been refunded"):
+                await client.call_tool(
+                    "issue_refund",
+                    {
+                        "reservation_id": "RES-2026-10001",
+                        "amount": 10.0,
+                    },
+                )
+            with pytest.raises(ToolError, match="already been refunded"):
+                await client.call_tool(
+                    "hold_booking",
+                    {
+                        "reservation_id": "RES-2026-10001",
+                        "listing_id": "LST-100001",
+                    },
+                )
+
+    asyncio.run(refund_and_check())
+
+
+def test_issue_refund_rejects_safety_ticket_before_handoff(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def refund() -> None:
+        async with Client(server) as client:
+            await client.call_tool(
+                "issue_refund",
+                {
+                    "reservation_id": "RES-2026-10007",
+                    "amount": 100.0,
+                },
+            )
+
+    with pytest.raises(ToolError, match="Safety tickets must be handed off"):
+        asyncio.run(refund())
+
+
+def test_issue_refund_rejects_amount_below_policy_minimum(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def refund() -> None:
+        async with Client(server) as client:
+            await client.call_tool(
+                "issue_refund",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "amount": 0.001,
+                },
+            )
+
+    with pytest.raises(ToolError, match="at least EUR 0.01"):
+        asyncio.run(refund())

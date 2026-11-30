@@ -36,6 +36,8 @@ def create_server(
             "listings_by_id": listings,
             "tickets_by_reservation": tickets,
             "held_listing_ids": set(),
+            "held_listings_by_reservation": {},
+            "refunded_reservation_ids": set(),
             "inventory_lock": Lock(),
         }
 
@@ -125,6 +127,14 @@ def create_server(
         with state["inventory_lock"]:
             if listing_id in state["held_listing_ids"]:
                 raise ValueError(f"Listing {listing_id!r} is already on hold")
+            if reservation_id in state["refunded_reservation_ids"]:
+                raise ValueError(
+                    f"Reservation {reservation_id!r} has already been refunded"
+                )
+            if reservation_id in state["held_listings_by_reservation"]:
+                raise ValueError(
+                    f"Reservation {reservation_id!r} already has a listing on hold"
+                )
             if not is_comparable_listing(
                 listing,
                 ticket.check_in_date,
@@ -138,11 +148,50 @@ def create_server(
                     "comparable-home requirements"
                 )
             state["held_listing_ids"].add(listing_id)
+            state["held_listings_by_reservation"][reservation_id] = listing_id
 
         return {
             "reservation_id": reservation_id,
             "listing_id": listing_id,
             "status": "on_hold",
+        }
+
+    @mcp.tool
+    def issue_refund(
+        reservation_id: str, amount: float, ctx: Context
+    ) -> dict[str, str]:
+        """Record a refund in server memory, capped at total_paid. Never use on a safety ticket before human hand-off; safety refunds are handled by the human safety agent."""
+        if not math.isfinite(amount) or amount < 0.01:
+            raise ValueError("amount must be a positive finite value of at least EUR 0.01")
+
+        state = ctx.lifespan_context
+        tickets: dict[str, ReservationTicket] = state["tickets_by_reservation"]
+        ticket = tickets.get(reservation_id)
+        if ticket is None:
+            raise ValueError(f"No ticket found for reservation {reservation_id!r}")
+        if ticket.requires_human:
+            raise ValueError(
+                "Safety tickets must be handed off to a human; this refund tool cannot process them"
+            )
+
+        requested_amount = Decimal(str(amount))
+        refund_amount = min(requested_amount, ticket.total_paid)
+        with state["inventory_lock"]:
+            if reservation_id in state["refunded_reservation_ids"]:
+                raise ValueError(f"Reservation {reservation_id!r} has already been refunded")
+            held_listing_id = state["held_listings_by_reservation"].pop(
+                reservation_id, None
+            )
+            if held_listing_id is not None:
+                state["held_listing_ids"].remove(held_listing_id)
+            state["refunded_reservation_ids"].add(reservation_id)
+
+        return {
+            "reservation_id": reservation_id,
+            "ticket_id": ticket.ticket_id,
+            "requested_amount": str(requested_amount),
+            "refunded_amount": str(refund_amount),
+            "status": "recorded_in_memory",
         }
 
     return mcp
