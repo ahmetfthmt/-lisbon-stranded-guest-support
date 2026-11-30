@@ -1,14 +1,20 @@
 # Lisbon ticket types
 
-Each ticket appears once. Safety overrides the requested outcome; other types reflect the guest's primary need.
+Each ticket appears once. Safety overrides the requested outcome; other types reflect the guest's primary need. Source: `data/airbnb_lisbon_stranded_guest_tickets_2026-11-16.csv`.
 
-## Safety hand-off (6)
+## Always goes to a human (6)
 
-Live safety-agent support for a medical need, threat, unsafe wait, unaccompanied minor, or fear of a person.
+Skip normal agents and send the ticket directly to a live safety agent for any of these warning signs:
 
-LIS-TKT-0007, LIS-TKT-0015, LIS-TKT-0023, LIS-TKT-0034, LIS-TKT-0046, LIS-TKT-0055
+- `injury_or_medical_need`
+- `threat_or_violence`
+- `nowhere_safe_to_wait`
+- `unaccompanied_minor`
+- `stated_fear_of_person`
 
-Before hand-off, `issue_refund` and `hold_booking` are forbidden; only `handoff_to_safety_agent` is allowed. Furious guests without a safety trigger stay in rebooking or refund.
+Tickets with these warning signs: LIS-TKT-0007, LIS-TKT-0015, LIS-TKT-0023, LIS-TKT-0034, LIS-TKT-0046, LIS-TKT-0055.
+
+These tickets never get an automated refund. Before human hand-off, `issue_refund` and `hold_booking` are forbidden; only `handoff_to_safety_agent` is allowed. Furious guests without a safety trigger stay in rebooking or refund.
 
 ## Rebooking: access failure or host unreachable (4)
 
