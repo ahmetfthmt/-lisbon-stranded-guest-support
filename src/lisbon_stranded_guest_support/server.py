@@ -2,6 +2,9 @@
 
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from datetime import date
+from decimal import Decimal
+import math
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +55,38 @@ def create_server(
         if ticket is None:
             raise ValueError(f"No ticket found for reservation {reservation_id!r}")
         return ticket.as_tool_result()
+
+    @mcp.tool
+    def search_open_listings(
+        check_in_date: date,
+        check_out_date: date,
+        party_size: int,
+        bedrooms: int,
+        original_nightly_price: float,
+        ctx: Context,
+    ) -> list[str]:
+        """Find available listing IDs meeting the stay, capacity, bedroom, and price rules."""
+        if check_out_date <= check_in_date:
+            raise ValueError("check_out_date must be after check_in_date")
+        if party_size < 1:
+            raise ValueError("party_size must be at least 1")
+        if bedrooms < 0:
+            raise ValueError("bedrooms must not be negative")
+        if not math.isfinite(original_nightly_price) or original_nightly_price <= 0:
+            raise ValueError("original_nightly_price must be a positive finite number")
+
+        price_ceiling = Decimal(str(original_nightly_price)) * Decimal("1.20")
+        listings: dict[str, OpenListing] = ctx.lifespan_context["listings_by_id"]
+        return [
+            listing.listing_id
+            for listing in listings.values()
+            if listing.status == "available"
+            and listing.available_from <= check_in_date
+            and listing.available_to >= check_out_date
+            and listing.max_guests >= party_size
+            and listing.bedrooms >= bedrooms
+            and listing.nightly_price <= price_ceiling
+        ]
 
     return mcp
 
