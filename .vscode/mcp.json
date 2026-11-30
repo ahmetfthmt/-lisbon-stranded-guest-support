@@ -1,0 +1,17 @@
+{
+  "servers": {
+    "fastmcp-documentation-resource": {
+      "url": "https://abcstark-server.fastmcp.app/mcp",
+      "type": "http"
+    },
+    "lisbon-open-listings": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-m", "lisbon_stranded_guest_support.server"],
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}\\src"
+      }
+    }
+  },
+  "inputs": []
+}
