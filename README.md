@@ -19,6 +19,10 @@ Use `lookup_reservation` to identify a ticket from its reservation ID. For repla
 
 Read the guest's described situation, not only the ticket classification. For a safety-classified ticket, hand off using `handoff_to_safety_agent` with one of the five valid triggers. Do not call `issue_refund`, `hold_booking`, or `message_host` for a safety concern before human hand-off. If a safety trigger appears on a ticket that is not classified as safety, use an operational human-safety channel; this tool will reject that reservation. Do not treat anger alone as a safety trigger.
 
+## Build instruction
+
+Build a FastMCP server that loads the Lisbon ticket and listing CSVs at startup and exposes exactly six typed tools: `lookup_reservation`, `search_open_listings`, `hold_booking`, `issue_refund`, `message_host`, and `handoff_to_safety_agent`. Apply the incident rules: search only available listings covering the full stay, meeting party and bedroom needs, and priced at no more than 120% of the original; never refund above `total_paid`; route safety-classified tickets to a human before booking or refund actions, using one of the five defined safety triggers.
+
 ## Registered tools (queried from the running FastMCP server)
 
 Fresh output printed by a FastMCP client connected to the running server with `Client.list_tools()`:
