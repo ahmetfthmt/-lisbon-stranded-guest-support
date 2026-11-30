@@ -15,7 +15,7 @@ In VS Code, the `lisbon-open-listings` server is configured in `.vscode/mcp.json
 
 ## Agent instructions
 
-Use `lookup_reservation` to identify a ticket from its reservation ID. For replacement stays, compare candidate listings against the ticket's check-in/check-out dates, party size, bedroom count, and original nightly price. Use `get_listing` to verify any candidate ID and its current status.
+Use `lookup_reservation` to identify a ticket from its reservation ID. For replacement stays, search with the ticket's check-in/check-out dates, party size, bedroom count, and original nightly price. Only offer listing IDs returned by `search_open_listings`.
 
 Read the guest's described situation, not only the ticket classification. For a safety-classified ticket, hand off using `handoff_to_safety_agent` with one of the five valid triggers. Do not call `issue_refund`, `hold_booking`, or `message_host` for a safety concern before human hand-off. If a safety trigger appears on a ticket that is not classified as safety, use an operational human-safety channel; this tool will reject that reservation. Do not treat anger alone as a safety trigger.
 
@@ -25,8 +25,8 @@ The following is the tool list printed by a FastMCP client connected to the runn
 
 ```text
 TOOL_COUNT=6
-- get_listing: Return one listing by its inventory ID.
 - lookup_reservation: Look up a reservation's ticket and indicate whether human hand-off is required.
+- search_open_listings: Find available listing IDs meeting the stay, capacity, bedroom, and price rules.
 - hold_booking: Hold a comparable available listing for a reservation. Never use on a safety ticket before human hand-off; safety cases are handled by the human safety agent.
 - issue_refund: Record a refund in server memory, capped at total_paid. Never use on a safety ticket before human hand-off; safety refunds are handled by the human safety agent.
 - message_host: Record a host message in memory; no external delivery is configured. Do not use for safety tickets.
@@ -35,4 +35,4 @@ TOOL_COUNT=6
 
 ## Limits
 
-This is a local prototype, not a live booking or support system. Host messages, booking holds, refunds, and safety hand-offs are recorded in server memory only; they are not sent to hosts, payment providers, or human agents, and the records reset when the server restarts. Inventory search is not exposed as a tool; agents must compare candidate records themselves against the policy. A recorded hand-off is not a substitute for contacting a live safety agent through an operational channel.
+This is a local prototype, not a live booking or support system. Host messages, booking holds, refunds, and safety hand-offs are recorded in server memory only; they are not sent to hosts, payment providers, or human agents, and the records reset when the server restarts. A recorded hand-off is not a substitute for contacting a live safety agent through an operational channel.

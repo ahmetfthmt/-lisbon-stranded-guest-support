@@ -44,22 +44,6 @@ class OpenListing:
     instant_book: bool
     rating: Decimal | None
 
-    def as_tool_result(self) -> dict[str, str | int | bool | None]:
-        return {
-            "listing_id": self.listing_id,
-            "host_id": self.host_id,
-            "neighborhood": self.neighborhood,
-            "bedrooms": self.bedrooms,
-            "max_guests": self.max_guests,
-            "title": self.title,
-            "nightly_price": str(self.nightly_price),
-            "available_from": self.available_from.isoformat(),
-            "available_to": self.available_to.isoformat(),
-            "status": self.status,
-            "instant_book": self.instant_book,
-            "rating": str(self.rating) if self.rating is not None else None,
-        }
-
 
 def _required(row: dict[str, str], column: str, line_number: int) -> str:
     value = row[column].strip()
