@@ -247,7 +247,7 @@ def create_server(
         summary: str,
         ctx: Context,
     ) -> dict[str, str]:
-        """Record a safety hand-off in memory; no external agent notification is configured."""
+        """Record a safety hand-off for any reservation; no external agent notification is configured."""
         summary = summary.strip()
         if not summary:
             raise ValueError("summary must not be blank")
@@ -257,10 +257,6 @@ def create_server(
         ticket = tickets.get(reservation_id)
         if ticket is None:
             raise ValueError(f"No ticket found for reservation {reservation_id!r}")
-        if not ticket.requires_human:
-            raise ValueError(
-                f"Reservation {reservation_id!r} has no safety trigger requiring hand-off"
-            )
 
         with state["inventory_lock"]:
             handoffs: dict[str, dict[str, str]] = state[

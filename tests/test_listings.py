@@ -401,21 +401,25 @@ def test_handoff_to_safety_agent_records_only_safety_tickets(tmp_path: Path) -> 
     }
 
 
-def test_handoff_to_safety_agent_rejects_non_safety_ticket(tmp_path: Path) -> None:
+def test_handoff_to_safety_agent_accepts_unflagged_reservation(tmp_path: Path) -> None:
     csv_path = tmp_path / "listings.csv"
     _write_csv(csv_path, preamble=False)
     server = create_server(csv_path)
 
-    async def handoff() -> None:
+    async def handoff() -> str:
         async with Client(server) as client:
-            await client.call_tool(
+            result = await client.call_tool(
                 "handoff_to_safety_agent",
                 {
                     "reservation_id": "RES-2026-10001",
                     "safety_trigger": "injury_or_medical_need",
-                    "summary": "No safety issue reported.",
+                    "summary": "Safety concern was identified despite the ticket classification.",
                 },
             )
+            return result.content[0].text
 
-    with pytest.raises(ToolError, match="no safety trigger"):
-        asyncio.run(handoff())
+    assert json.loads(asyncio.run(handoff())) == {
+        "reservation_id": "RES-2026-10001",
+        "ticket_id": "LIS-TKT-0001",
+        "status": "handoff_recorded_in_memory",
+    }
