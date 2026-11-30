@@ -165,3 +165,22 @@ def load_open_listings(path: Path = DEFAULT_LISTINGS_PATH) -> dict[str, OpenList
     if not listings:
         raise ValueError(f"Listings CSV contains no listing rows: {path}")
     return listings
+
+
+def is_comparable_listing(
+    listing: OpenListing,
+    check_in_date: date,
+    check_out_date: date,
+    party_size: int,
+    bedrooms: int,
+    original_nightly_price: Decimal,
+) -> bool:
+    """Apply the policy's complete comparable-home checks to one listing."""
+    return (
+        listing.status == "available"
+        and listing.available_from <= check_in_date
+        and listing.available_to >= check_out_date
+        and listing.max_guests >= party_size
+        and listing.bedrooms >= bedrooms
+        and listing.nightly_price <= original_nightly_price * Decimal("1.20")
+    )

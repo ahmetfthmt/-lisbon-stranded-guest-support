@@ -159,3 +159,73 @@ def test_search_open_listings_applies_all_policy_filters(tmp_path: Path) -> None
 
     assert listing_ids == ["LST-100001"]
     assert set(listing_ids).issubset({row["listing_id"] for row in rows})
+
+
+def test_hold_booking_updates_inventory_and_prevents_duplicate_holds(
+    tmp_path: Path,
+) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def hold_and_check() -> None:
+        async with Client(server) as client:
+            result = await client.call_tool(
+                "hold_booking",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "listing_id": "LST-100001",
+                },
+            )
+            assert json.loads(result.content[0].text) == {
+                "reservation_id": "RES-2026-10001",
+                "listing_id": "LST-100001",
+                "status": "on_hold",
+            }
+
+            listing_result = await client.call_tool(
+                "get_listing", {"listing_id": "LST-100001"}
+            )
+            assert json.loads(listing_result.content[0].text)["status"] == "on_hold"
+
+            search_result = await client.call_tool(
+                "search_open_listings",
+                {
+                    "check_in_date": "2026-11-16",
+                    "check_out_date": "2026-11-18",
+                    "party_size": 1,
+                    "bedrooms": 0,
+                    "original_nightly_price": 1000.0,
+                },
+            )
+            assert search_result.content == []
+
+            with pytest.raises(ToolError, match="already on hold"):
+                await client.call_tool(
+                    "hold_booking",
+                    {
+                        "reservation_id": "RES-2026-10001",
+                        "listing_id": "LST-100001",
+                    },
+                )
+
+    asyncio.run(hold_and_check())
+
+
+def test_hold_booking_rejects_safety_ticket_before_handoff(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def hold() -> None:
+        async with Client(server) as client:
+            await client.call_tool(
+                "hold_booking",
+                {
+                    "reservation_id": "RES-2026-10007",
+                    "listing_id": "LST-100001",
+                },
+            )
+
+    with pytest.raises(ToolError, match="Safety tickets must be handed off"):
+        asyncio.run(hold())

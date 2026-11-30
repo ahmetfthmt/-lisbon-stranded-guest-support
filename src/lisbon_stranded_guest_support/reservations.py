@@ -2,6 +2,8 @@
 
 import csv
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
@@ -10,7 +12,17 @@ DEFAULT_TICKETS_PATH = (
     / "data"
     / "airbnb_lisbon_stranded_guest_tickets_2026-11-16.csv"
 )
-TICKET_COLUMNS = ("ticket_id", "reservation_id", "guest_requested", "expected_outcome")
+TICKET_COLUMNS = (
+    "ticket_id",
+    "reservation_id",
+    "guest_requested",
+    "expected_outcome",
+    "check_in_date",
+    "check_out_date",
+    "bedrooms",
+    "party_size",
+    "nightly_price",
+)
 VALID_OUTCOMES = {"safety", "rebooking", "refund"}
 
 
@@ -20,6 +32,11 @@ class ReservationTicket:
     reservation_id: str
     guest_requested: str
     expected_outcome: str
+    check_in_date: date
+    check_out_date: date
+    bedrooms: int
+    party_size: int
+    nightly_price: Decimal
 
     @property
     def requires_human(self) -> bool:
@@ -60,7 +77,32 @@ def load_reservation_tickets(
                     f"{values['expected_outcome']!r}"
                 )
 
-            ticket = ReservationTicket(**values)
+            try:
+                check_in_date = date.fromisoformat(values["check_in_date"])
+                check_out_date = date.fromisoformat(values["check_out_date"])
+                bedrooms = int(values["bedrooms"])
+                party_size = int(values["party_size"])
+                nightly_price = Decimal(values["nightly_price"])
+            except (ValueError, InvalidOperation) as exc:
+                raise ValueError(
+                    f"CSV line {line_number}: invalid reservation dates, size, or price"
+                ) from exc
+            if check_out_date <= check_in_date:
+                raise ValueError(f"CSV line {line_number}: check_out_date must be after check_in_date")
+            if bedrooms < 0 or party_size < 1 or not nightly_price.is_finite() or nightly_price <= 0:
+                raise ValueError(f"CSV line {line_number}: invalid reservation size or price")
+
+            ticket = ReservationTicket(
+                ticket_id=values["ticket_id"],
+                reservation_id=values["reservation_id"],
+                guest_requested=values["guest_requested"],
+                expected_outcome=values["expected_outcome"],
+                check_in_date=check_in_date,
+                check_out_date=check_out_date,
+                bedrooms=bedrooms,
+                party_size=party_size,
+                nightly_price=nightly_price,
+            )
             if ticket.reservation_id in tickets:
                 raise ValueError(
                     f"CSV line {line_number}: duplicate reservation_id "
