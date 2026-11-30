@@ -7,7 +7,7 @@ from decimal import Decimal
 import math
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Any, Literal
 
 from fastmcp import Context, FastMCP
 
@@ -38,6 +38,8 @@ def create_server(
             "held_listing_ids": set(),
             "held_listings_by_reservation": {},
             "refunded_reservation_ids": set(),
+            "host_messages": [],
+            "safety_handoffs_by_reservation": {},
             "inventory_lock": Lock(),
         }
 
@@ -192,6 +194,92 @@ def create_server(
             "requested_amount": str(requested_amount),
             "refunded_amount": str(refund_amount),
             "status": "recorded_in_memory",
+        }
+
+    @mcp.tool
+    def message_host(
+        reservation_id: str, message: str, ctx: Context
+    ) -> dict[str, str]:
+        """Record a host message in memory; no external delivery is configured. Do not use for safety tickets."""
+        message = message.strip()
+        if not message:
+            raise ValueError("message must not be blank")
+
+        state = ctx.lifespan_context
+        tickets: dict[str, ReservationTicket] = state["tickets_by_reservation"]
+        ticket = tickets.get(reservation_id)
+        if ticket is None:
+            raise ValueError(f"No ticket found for reservation {reservation_id!r}")
+        if ticket.requires_human:
+            raise ValueError(
+                "Safety tickets must be handed off to a human; do not message the host"
+            )
+
+        with state["inventory_lock"]:
+            messages: list[dict[str, str]] = state["host_messages"]
+            message_id = f"HOST-MSG-{len(messages) + 1:06d}"
+            messages.append(
+                {
+                    "message_id": message_id,
+                    "reservation_id": reservation_id,
+                    "host_id": ticket.host_id,
+                    "message": message,
+                }
+            )
+
+        return {
+            "message_id": message_id,
+            "reservation_id": reservation_id,
+            "host_id": ticket.host_id,
+            "status": "recorded_in_memory",
+        }
+
+    @mcp.tool
+    def handoff_to_safety_agent(
+        reservation_id: str,
+        safety_trigger: Literal[
+            "injury_or_medical_need",
+            "threat_or_violence",
+            "nowhere_safe_to_wait",
+            "unaccompanied_minor",
+            "stated_fear_of_person",
+        ],
+        summary: str,
+        ctx: Context,
+    ) -> dict[str, str]:
+        """Record a safety hand-off in memory; no external agent notification is configured."""
+        summary = summary.strip()
+        if not summary:
+            raise ValueError("summary must not be blank")
+
+        state = ctx.lifespan_context
+        tickets: dict[str, ReservationTicket] = state["tickets_by_reservation"]
+        ticket = tickets.get(reservation_id)
+        if ticket is None:
+            raise ValueError(f"No ticket found for reservation {reservation_id!r}")
+        if not ticket.requires_human:
+            raise ValueError(
+                f"Reservation {reservation_id!r} has no safety trigger requiring hand-off"
+            )
+
+        with state["inventory_lock"]:
+            handoffs: dict[str, dict[str, str]] = state[
+                "safety_handoffs_by_reservation"
+            ]
+            if reservation_id in handoffs:
+                raise ValueError(
+                    f"Reservation {reservation_id!r} has already been handed off"
+                )
+            handoffs[reservation_id] = {
+                "ticket_id": ticket.ticket_id,
+                "safety_trigger": safety_trigger,
+                "summary": summary,
+            }
+
+        return {
+            "reservation_id": reservation_id,
+            "ticket_id": ticket.ticket_id,
+            "status": "handoff_recorded_in_memory",
         }
 
     return mcp

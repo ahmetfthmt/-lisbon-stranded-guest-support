@@ -332,3 +332,90 @@ def test_issue_refund_rejects_amount_below_policy_minimum(tmp_path: Path) -> Non
 
     with pytest.raises(ToolError, match="at least EUR 0.01"):
         asyncio.run(refund())
+
+
+def test_message_host_records_message_for_ticket_host(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def message() -> str:
+        async with Client(server) as client:
+            result = await client.call_tool(
+                "message_host",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "message": "Please confirm whether you can provide access.",
+                },
+            )
+            return result.content[0].text
+
+    assert json.loads(asyncio.run(message())) == {
+        "message_id": "HOST-MSG-000001",
+        "reservation_id": "RES-2026-10001",
+        "host_id": "HOST-4001",
+        "status": "recorded_in_memory",
+    }
+
+
+def test_message_host_rejects_safety_ticket(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def message() -> None:
+        async with Client(server) as client:
+            await client.call_tool(
+                "message_host",
+                {
+                    "reservation_id": "RES-2026-10007",
+                    "message": "Please contact the guest.",
+                },
+            )
+
+    with pytest.raises(ToolError, match="Safety tickets must be handed off"):
+        asyncio.run(message())
+
+
+def test_handoff_to_safety_agent_records_only_safety_tickets(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def handoff() -> str:
+        async with Client(server) as client:
+            result = await client.call_tool(
+                "handoff_to_safety_agent",
+                {
+                    "reservation_id": "RES-2026-10007",
+                    "safety_trigger": "injury_or_medical_need",
+                    "summary": "Guest reports a bleeding knee and difficulty standing.",
+                },
+            )
+            return result.content[0].text
+
+    assert json.loads(asyncio.run(handoff())) == {
+        "reservation_id": "RES-2026-10007",
+        "ticket_id": "LIS-TKT-0007",
+        "status": "handoff_recorded_in_memory",
+    }
+
+
+def test_handoff_to_safety_agent_rejects_non_safety_ticket(tmp_path: Path) -> None:
+    csv_path = tmp_path / "listings.csv"
+    _write_csv(csv_path, preamble=False)
+    server = create_server(csv_path)
+
+    async def handoff() -> None:
+        async with Client(server) as client:
+            await client.call_tool(
+                "handoff_to_safety_agent",
+                {
+                    "reservation_id": "RES-2026-10001",
+                    "safety_trigger": "injury_or_medical_need",
+                    "summary": "No safety issue reported.",
+                },
+            )
+
+    with pytest.raises(ToolError, match="no safety trigger"):
+        asyncio.run(handoff())

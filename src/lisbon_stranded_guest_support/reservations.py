@@ -15,6 +15,7 @@ DEFAULT_TICKETS_PATH = (
 TICKET_COLUMNS = (
     "ticket_id",
     "reservation_id",
+    "host_id",
     "guest_requested",
     "expected_outcome",
     "check_in_date",
@@ -31,6 +32,7 @@ VALID_OUTCOMES = {"safety", "rebooking", "refund"}
 class ReservationTicket:
     ticket_id: str
     reservation_id: str
+    host_id: str
     guest_requested: str
     expected_outcome: str
     check_in_date: date
@@ -105,6 +107,7 @@ def load_reservation_tickets(
             ticket = ReservationTicket(
                 ticket_id=values["ticket_id"],
                 reservation_id=values["reservation_id"],
+                host_id=values["host_id"],
                 guest_requested=values["guest_requested"],
                 expected_outcome=values["expected_outcome"],
                 check_in_date=check_in_date,
